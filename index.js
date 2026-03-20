@@ -14,11 +14,18 @@ const UA_LIST = [
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
 ];
 
-app.get('/sofa/*', async (req, res) => {
-  const path = req.params[0];
-  const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-  const url = `https://api.sofascore.com/api/v1/${path}${query}`;
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+app.get('/sofa*', async (req, res) => {
+  // Extraer todo lo que viene despues de /sofa
+  const sofaPath = req.path.replace(/^\/sofa/, '');
+  const query = Object.keys(req.query).length
+    ? '?' + new URLSearchParams(req.query).toString()
+    : '';
+  const url = `https://api.sofascore.com/api/v1${sofaPath}${query}`;
   const ua = UA_LIST[Math.floor(Math.random() * UA_LIST.length)];
+
+  console.log('Proxying:', url);
 
   try {
     const response = await fetch(url, {
@@ -35,18 +42,19 @@ app.get('/sofa/*', async (req, res) => {
       },
     });
 
+    const text = await response.text();
+    console.log('SofaScore status:', response.status, '| body:', text.slice(0, 100));
+
     if (!response.ok) {
-      return res.status(response.status).json({ error: `SofaScore ${response.status}` });
+      return res.status(response.status).json({ error: `SofaScore ${response.status}`, body: text.slice(0, 200) });
     }
 
-    const data = await response.json();
-    return res.json(data);
+    return res.json(JSON.parse(text));
   } catch (err) {
+    console.error('Error:', err.message);
     return res.status(500).json({ error: err.message });
   }
 });
-
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => console.log(`Proxy corriendo en puerto ${PORT}`));
