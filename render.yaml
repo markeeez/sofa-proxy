@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sofa-proxy
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
